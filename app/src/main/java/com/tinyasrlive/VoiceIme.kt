@@ -29,7 +29,7 @@ class VoiceIme : InputMethodService() {
     override fun onEvaluateFullscreenMode() = false
 
     override fun onCreateInputView(): View {
-        val pad = Ui.dp(this, 10)
+        val pad = Ui.dp(this, 6)
         @Suppress("DEPRECATION")
         window?.window?.navigationBarColor = Color.BLACK
         val column = LinearLayout(this).apply {
@@ -47,11 +47,11 @@ class VoiceIme : InputMethodService() {
             textSize = 15f
             setTextColor(Ui.MUTED)
         }
-        top.addView(status, LinearLayout.LayoutParams(0, -2, 1f))
+        
         val auto = Button(this)
         fun label() {
             val on = settings.getBoolean("autoReturn", true)
-            auto.text = if (on) "Auto-return on" else "Auto-return off"
+            auto.text = if (on) "Auto \u2713" else "Auto \u2715"
             Ui.button(auto, false)
         }
         auto.setOnClickListener {
@@ -59,20 +59,22 @@ class VoiceIme : InputMethodService() {
             label()
         }
         label()
-        top.addView(auto, LinearLayout.LayoutParams(-2, -2))
         column.addView(top)
 
         chips = LinearLayout(this)
-        column.addView(HorizontalScrollView(this).apply {
+        top.addView(HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
             addView(chips)
-        })
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        top.addView(auto, LinearLayout.LayoutParams(-2, -2))
+        status?.gravity = Gravity.CENTER
+        column.addView(status)
 
         orb = OrbView(this).apply {
             onPress = { listen() }
             onRelease = { release() }
         }
-        column.addView(orb, LinearLayout.LayoutParams(-1, Ui.dp(this, 180)))
+        column.addView(orb, LinearLayout.LayoutParams(-1, Ui.dp(this, 110)))
 
         val row = LinearLayout(this)
         column.addView(row, LinearLayout.LayoutParams(-1, -2))

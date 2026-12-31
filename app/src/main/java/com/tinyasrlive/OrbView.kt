@@ -36,7 +36,7 @@ internal class OrbView(context: Context) : View(context) {
     override fun onDraw(canvas: Canvas) {
         val x = width / 2f
         val y = height / 2f
-        val base = min(width, height) * 0.25f
+        val base = min(width, height) * 0.23f
         val time = (System.nanoTime() % 1_000_000_000_000L) / 1e9f
         smooth += (min(1f, level * 9f) - smooth) * 0.2f
         paint.style = Paint.Style.FILL

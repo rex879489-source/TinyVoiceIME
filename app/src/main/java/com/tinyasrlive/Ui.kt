@@ -44,8 +44,8 @@ internal object Ui {
             arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()),
             intArrayOf(Color.DKGRAY, if (filled) Color.BLACK else TEXT)
         ))
-        button.minHeight = dp(c, 52)
-        button.minimumHeight = dp(c, 52)
+        button.minHeight = dp(c, 42)
+        button.minimumHeight = dp(c, 42)
         button.minWidth = 0
         button.minimumWidth = 0
         button.setPadding(margin * 3, margin, margin * 3, margin)
