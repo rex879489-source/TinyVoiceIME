@@ -2,9 +2,9 @@ package com.tinyasrlive
 
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.Color
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
@@ -36,29 +36,39 @@ internal class OrbView(context: Context) : View(context) {
     override fun onDraw(canvas: Canvas) {
         val x = width / 2f
         val y = height / 2f
-        val base = min(width, height) * 0.23f
+        val base = min(width, height) * 0.26f
         val time = (System.nanoTime() % 1_000_000_000_000L) / 1e9f
-        smooth += (min(1f, level * 9f) - smooth) * 0.2f
-        paint.style = Paint.Style.FILL
+        // Jumps up fast with the voice and falls slowly, so every word shows.
+        val target = min(1f, sqrt(level) * 3.2f)
+        smooth += (target - smooth) * if (target > smooth) 0.5f else 0.12f
+        val loud = max(smooth, 0.18f + 0.08f * sin(time * 4))
         if (state == State.LISTENING) {
             for (layer in 3 downTo 1) {
                 path.reset()
-                val r = base * (1.08f + layer * (0.08f + smooth * 0.2f))
+                val r = base * (1.05f + layer * (0.06f + loud * 0.14f))
+                val stretch = 1f + loud * layer * 0.3f
                 for (i in 0..90) {
                     val a = i / 90f * 2f * PI.toFloat()
-                    val wave = sin(a * (2 + layer) + time * (2 + layer)) + sin(a * 5 - time * 3)
-                    val d = r + wave * base * (0.025f + smooth * 0.07f)
-                    if (i == 0) path.moveTo(x + d * cos(a), y + d * sin(a))
-                    else path.lineTo(x + d * cos(a), y + d * sin(a))
+                    val wave = sin(a * (2 + layer) + time * (3 + layer)) + sin(a * 5 - time * 5)
+                    val d = r + wave * base * (0.03f + loud * 0.07f)
+                    val px = x + d * cos(a) * stretch
+                    val py = y + d * sin(a)
+                    if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
                 }
                 path.close()
                 paint.color = accent
-                paint.alpha = 100 - layer * 22
+                paint.style = Paint.Style.FILL
+                paint.alpha = 150 - layer * 35
+                canvas.drawPath(path, paint)
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = base * 0.05f
+                paint.alpha = 255 - layer * 45
                 canvas.drawPath(path, paint)
             }
         }
+        paint.style = Paint.Style.FILL
         paint.color = if (state == State.IDLE) Ui.SURFACE else accent
-        canvas.drawCircle(x, y, base * if (state == State.LISTENING) 1f + smooth * 0.12f else 1f, paint)
+        canvas.drawCircle(x, y, base * if (state == State.LISTENING) 1f + smooth * 0.18f else 1f, paint)
 
         // The microphone.
         val s = base / 10f
@@ -71,8 +81,9 @@ internal class OrbView(context: Context) : View(context) {
         canvas.drawLine(x, y + 3 * s, x, y + 5 * s, paint)
         if (state == State.WORKING) {
             paint.color = accent
-            val r = base * 1.25f
-            canvas.drawArc(x - r, y - r, x + r, y + r, time * 360f % 360f, 100f, false, paint)
+            paint.strokeWidth = s * 1.4f
+            val r = base * 1.35f
+            canvas.drawArc(x - r, y - r, x + r, y + r, time * 360f % 360f, 110f, false, paint)
         }
         if (state != State.IDLE) postInvalidateOnAnimation()
     }
