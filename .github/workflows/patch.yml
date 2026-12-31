@@ -1,0 +1,38 @@
+name: Compact UI patch
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/patch.yml]
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Make the voice panel shorter
+        run: |
+          python3 - <<'EOF'
+          def patch(name, pairs):
+              path = 'app/src/main/java/com/tinyasrlive/' + name
+              text = open(path).read()
+              for old, new in pairs:
+                  assert old in text, old
+                  text = text.replace(old, new)
+              open(path, 'w').write(text)
+          patch('VoiceIme.kt', [
+              ('Ui.dp(this, 180)', 'Ui.dp(this, 110)'),
+              ('val pad = Ui.dp(this, 10)', 'val pad = Ui.dp(this, 6)'),
+              ('top.addView(status, LinearLayout.LayoutParams(0, -2, 1f))', ''),
+              ('top.addView(auto, LinearLayout.LayoutParams(-2, -2))\n        column.addView(top)', 'column.addView(top)'),
+              ('column.addView(HorizontalScrollView(this).apply {', 'top.addView(HorizontalScrollView(this).apply {'),
+              ('addView(chips)\n        })', 'addView(chips)\n        }, LinearLayout.LayoutParams(0, -2, 1f))\n        top.addView(auto, LinearLayout.LayoutParams(-2, -2))\n        status?.gravity = Gravity.CENTER\n        column.addView(status)'),
+              ('"Auto-return on" else "Auto-return off"', '"Auto \\u2713" else "Auto \\u2715"'),
+          ])
+          patch('Ui.kt', [('dp(c, 52)', 'dp(c, 42)')])
+          patch('OrbView.kt', [('min(width, height) * 0.25f', 'min(width, height) * 0.23f')])
+          EOF
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Shorter voice panel"
+          git push

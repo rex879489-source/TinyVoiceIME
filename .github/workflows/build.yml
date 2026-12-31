@@ -15,21 +15,14 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: gradle
-      - name: Keep one signing key, so new APKs install over old ones
+      - name: Use the signing key from the repository secret, if there is one
+        env:
+          KEY: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
         run: |
-          set -euo pipefail
-          if [ ! -f signing/debug.keystore ]; then
-            mkdir -p signing
-            keytool -genkeypair -keystore signing/debug.keystore -storepass android -keypass android \
-              -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add -f signing/debug.keystore
-            git commit -m "Add signing key for APK builds"
-            git push
+          if [ -n "$KEY" ]; then
+            mkdir -p "$HOME/.android"
+            echo "$KEY" | base64 -d > "$HOME/.android/debug.keystore"
           fi
-          mkdir -p "$HOME/.android"
-          cp signing/debug.keystore "$HOME/.android/debug.keystore"
       - name: Build
         run: bash gradlew assembleRelease --no-daemon --warning-mode=none
       - name: Name the APK
