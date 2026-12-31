@@ -69,7 +69,7 @@ class MainActivity : Activity() {
         val pad = (20 * resources.displayMetrics.density).toInt()
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.WHITE)
+            setBackgroundColor(Color.BLACK)
             setOnApplyWindowInsetsListener { v, w ->
                 v.setPadding(
                     pad + w.systemWindowInsetLeft, pad + w.systemWindowInsetTop,
@@ -78,7 +78,7 @@ class MainActivity : Activity() {
                 w
             }
         }
-        column.addView(TextView(this).apply { text = "TinyASR"; textSize = 28f; setTextColor(INK) })
+        column.addView(TextView(this).apply { text = "TinyVoiceIME"; textSize = 28f; setTextColor(INK) })
         column.addView(TextView(this).apply { text = "Speech to text in over 70 languages, on your phone"; textSize = 16f })
 
         choice = Spinner(this).apply {
@@ -141,6 +141,7 @@ class MainActivity : Activity() {
         }
         share.text = "Share"
 
+        Ui.style(column)
         setContentView(column)
         controls(false)
         if (state == null) receive(intent)
@@ -447,8 +448,8 @@ class MainActivity : Activity() {
     }
 
     private companion object {
-        val INK = Color.rgb(20, 24, 32)
+        val INK = Color.rgb(240, 240, 245)
         val DRAFT = Color.rgb(130, 138, 150)
-        val LIGHT = Color.rgb(255, 226, 90)
+        val LIGHT = Color.rgb(95, 75, 10)
     }
 }
