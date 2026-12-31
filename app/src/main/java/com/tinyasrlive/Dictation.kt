@@ -10,18 +10,21 @@ import android.os.Looper
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
+import kotlin.math.sqrt
 
-/** One dictation from the microphone. The voice input and the speech service both use it. */
+/** One dictation from the microphone. With [hold] it runs until [stop]; without, a pause ends it. */
 internal class Dictation(
     context: Context,
     private val wanted: String?,
-    private val listener: Listener
+    private val listener: Listener,
+    private val hold: Boolean = false
 ) {
     interface Listener {
-        fun ready()
-        fun partial(text: String)
-        fun done(text: String)
-        fun failed(message: String)
+        fun ready() {}
+        fun level(value: Float) {}
+        fun partial(text: String) {}
+        fun done(text: String) {}
+        fun failed(message: String) {}
     }
 
     private val app = context.applicationContext
@@ -29,12 +32,10 @@ internal class Dictation(
     @Volatile private var stopped = false
     @Volatile private var cancelled = false
 
-    /** Ends the recording; the last text still arrives. */
     fun stop() {
         stopped = true
     }
 
-    /** Ends the recording; nothing more is reported. */
     fun cancel() {
         cancelled = true
         stopped = true
@@ -58,10 +59,10 @@ internal class Dictation(
 
     private fun language(): Language {
         val all = Models.languages(app)
-        val saved = app.getSharedPreferences("settings", Context.MODE_PRIVATE).getString("language", null)
-            ?: java.util.Locale.getDefault().language
+        val settings = app.getSharedPreferences("settings", Context.MODE_PRIVATE)
+        val saved = settings.getString("language", null) ?: java.util.Locale.getDefault().language
         val asked = wanted?.substringBefore('-')
-        val gpu = app.getSharedPreferences("settings", Context.MODE_PRIVATE).getBoolean("gpu", true)
+        val gpu = settings.getBoolean("gpu", true)
         return all.firstOrNull { it.code == asked && Models.ready(Models.root(app), it.pack, gpu) }
             ?: all.firstOrNull { it.code == saved }
             ?: all.first { it.code == "en" }
@@ -69,11 +70,11 @@ internal class Dictation(
 
     private fun model(pack: Pack): TinyAsr? {
         if (loaded == pack.name) return asr
-        release()
         val settings = app.getSharedPreferences("settings", Context.MODE_PRIVATE)
         var gpu = settings.getBoolean("gpu", true)
         val root = Models.root(app)
         if (!Models.ready(root, pack, gpu)) return null
+        release()
         val dir = root.resolve(pack.name)
         if (gpu) {
             try {
@@ -89,15 +90,9 @@ internal class Dictation(
         return asr
     }
 
+    // The microphone opens before the model loads, so the first words are not lost.
     @SuppressLint("MissingPermission")
     private fun listen() {
-        val language = language()
-        val model = model(language.pack)
-        if (model == null) {
-            report { listener.failed("Open TinyVoiceIME and download ${language.name}.") }
-            return
-        }
-        val live = Live(model, language.index)
         val mono = AudioFormat.CHANNEL_IN_MONO
         val pcm = AudioFormat.ENCODING_PCM_16BIT
         val room = maxOf(2 * Mel.RATE, AudioRecord.getMinBufferSize(Mel.RATE, mono, pcm))
@@ -112,10 +107,22 @@ internal class Dictation(
                 while (!stopped) {
                     val n = record.read(block, 0, block.size)
                     if (n <= 0) break
-                    blocks.add(FloatArray(n) { block[it] / 32768f })
+                    val samples = FloatArray(n) { block[it] / 32768f }
+                    blocks.add(samples)
+                    var sum = 0f
+                    for (s in samples) sum += s * s
+                    val level = sqrt(sum / n)
+                    report { listener.level(level) }
                 }
             }
             report { listener.ready() }
+            val language = language()
+            val model = model(language.pack)
+            if (model == null) {
+                report { listener.failed("Download ${language.name} in TinyVoiceIME first.") }
+                return
+            }
+            val live = Live(model, language.index)
             var new = 0
             var last = ""
             var changed = System.nanoTime()
@@ -135,9 +142,8 @@ internal class Dictation(
                     changed = System.nanoTime()
                     report { listener.partial(text) }
                 }
-                // Stop by itself after a pause.
                 val quiet = (System.nanoTime() - changed) / 1e9
-                if (quiet > if (last.isEmpty()) 8.0 else 3.0) stopped = true
+                if (!hold && quiet > if (last.isEmpty()) 8.0 else 3.0) stopped = true
             }
             if (cancelled) return
             live.finish()
@@ -159,6 +165,12 @@ internal class Dictation(
             asr?.close()
             asr = null
             loaded = null
+        }
+
+        /** Loads the chosen model ahead of the first words. */
+        fun preload(context: Context) {
+            val quiet = Dictation(context, null, object : Listener {})
+            worker.execute { runCatching { quiet.model(quiet.language().pack) } }
         }
 
         fun unload() {
