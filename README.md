@@ -1,13 +1,13 @@
-# TinyVoiceIME
+# TinyVoiceIME: offline voice typing keyboard input for Android
 
-Offline voice typing for Android. Hold the mic, speak, release, and the text lands where your cursor is.
+Offline speech-to-text for Android in Hindi, English and many more languages. Hold the mic, speak, release, and the text lands where your cursor is.
 
-It is a voice-only input method, so you keep your own keyboard and use this from its mic key.
+It is a voice-only input method (voice IME), so you keep your own keyboard and use this from its mic key.
 
 ## Features
 
-- Speech is recognized on the phone. The network is only needed to download language models.
-- Over 70 languages, switchable from the voice panel.
+- On-device speech recognition with TinyASR and LiteRT. The network is only needed to download language models.
+- Over 70 languages, including Hindi (हिंदी), switchable from the voice panel.
 - Hold to talk, with a voice-reactive animation.
 - Also provides an Android speech recognition service for apps that use it.
 - Black AMOLED theme with your system accent color (Android 12+).
