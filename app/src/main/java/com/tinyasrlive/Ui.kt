@@ -11,6 +11,7 @@ import android.os.Build
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.LinearLayout
 import android.widget.Spinner
 
 /** AMOLED colors and rounded controls. The accent follows the Android wallpaper colors. */
@@ -53,8 +54,15 @@ internal object Ui {
     }
 
     fun style(view: View) {
-        if (view is Button) button(view, false)
-        else if (view is Spinner) {
+        if (view is Button) {
+            button(view, false)
+            // Buttons side by side are narrow: keep each word on one line.
+            if ((view.parent as? LinearLayout)?.orientation == LinearLayout.HORIZONTAL) {
+                view.maxLines = 1
+                view.textSize = 15f
+                view.setPadding(dp(view.context, 4), view.paddingTop, dp(view.context, 4), view.paddingBottom)
+            }
+        } else if (view is Spinner) {
             view.background = round(view.context, SURFACE)
             view.setPopupBackgroundDrawable(round(view.context, SURFACE))
             view.minimumHeight = dp(view.context, 52)

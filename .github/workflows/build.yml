@@ -22,9 +22,9 @@ jobs:
         run: |
           set -euo pipefail
           if [ -n "$KEY" ]; then
-            mkdir -p "$HOME/.android"
-            printf '%s' "$KEY" | tr -d '[:space:]' | base64 -d > "$HOME/.android/debug.keystore"
-            keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey > /dev/null
+            printf '%s' "$KEY" | tr -d '[:space:]' | base64 -d > "$RUNNER_TEMP/signing.keystore"
+            keytool -list -keystore "$RUNNER_TEMP/signing.keystore" -storepass android -alias androiddebugkey > /dev/null
+            echo "SIGNING_KEYSTORE=$RUNNER_TEMP/signing.keystore" >> "$GITHUB_ENV"
             echo "note=" >> "$GITHUB_OUTPUT"
           else
             echo "note= (temporary key, cannot update)" >> "$GITHUB_OUTPUT"
@@ -33,6 +33,9 @@ jobs:
         run: bash gradlew assembleRelease --no-daemon --warning-mode=none
       - name: Name the APK
         run: cp app/build/outputs/apk/release/app-release.apk TinyVoiceIME.apk
+      - name: Show which key signed the APK
+        run: |
+          "$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)" verify --print-certs TinyVoiceIME.apk
       - uses: actions/upload-artifact@v6
         with:
           name: TinyVoiceIME

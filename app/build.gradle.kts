@@ -18,6 +18,13 @@ android {
         }
     }
 
+    signingConfigs {
+        getByName("debug") {
+            // The workflow names your key here, so the build cannot pick up another one.
+            System.getenv("SIGNING_KEYSTORE")?.let { storeFile = file(it) }
+        }
+    }
+
     buildTypes {
         release {
             // Android optimizes this build. The debug key signs it, so you can install it as it is.
