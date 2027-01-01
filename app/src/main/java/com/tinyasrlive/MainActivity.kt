@@ -38,6 +38,7 @@ class MainActivity : Activity() {
     private lateinit var go: Button
     private lateinit var file: Button
     private lateinit var share: Button
+    private lateinit var add: Button
 
     private var asr: TinyAsr? = null // the worker thread owns it
     private var loaded: String? = null
@@ -140,6 +141,19 @@ class MainActivity : Activity() {
             startActivity(Intent.createChooser(send, "Share text"))
         }
         share.text = "Share"
+        add = Button(this).apply {
+            isAllCaps = false
+            textSize = 18f
+            text = "Import model"
+            setOnClickListener {
+                startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "*/*"
+                    putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                }, IMPORT)
+            }
+        }
+        column.addView(add)
 
         Ui.style(column)
         setContentView(column)
@@ -186,6 +200,7 @@ class MainActivity : Activity() {
         go.text = if (running) "Stop" else if (ready) "Listen" else "Download"
         choice.isEnabled = !running
         file.isEnabled = !running && ready
+        add.isEnabled = !running
         share.isEnabled = !running && transcript.isNotBlank()
         play.visibility = if (source != null && ready) View.VISIBLE else View.GONE
         playing()
@@ -242,10 +257,37 @@ class MainActivity : Activity() {
         end(message)
     }
 
+    /** Copies the picked model files for the language on the screen. */
+    private fun importModel(picked: List<Uri>) {
+        stop = false
+        val chosen = language
+        silence()
+        controls(true)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        status.text = "Importing…"
+        worker.execute {
+            val message = try {
+                ModelImport.copy(this, chosen.pack, picked, { stop }) { name ->
+                    runOnUiThread { status.text = "Importing $name…" }
+                }
+                val missing = ModelImport.missing(Models.root(this), chosen.pack, gpu)
+                if (missing.isEmpty()) null else "Still missing for ${chosen.name}: ${missing.joinToString()}"
+            } catch (e: Exception) {
+                "Import stopped: ${e.message}"
+            }
+            end(message)
+        }
+    }
+
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        val uri = data?.data ?: return
-        if (resultCode == RESULT_OK && !active) open(uri)
+        if (resultCode != RESULT_OK || data == null || active) return
+        if (requestCode == IMPORT) {
+            val many = data.clipData
+            val picked = if (many != null) (0 until many.itemCount).map { many.getItemAt(it).uri }
+            else listOfNotNull(data.data)
+            if (picked.isNotEmpty()) importModel(picked)
+        } else data.data?.let(::open)
     }
 
     /** Opens the model of a language on the worker thread and gives it to [work], which returns a last message. */
@@ -448,6 +490,7 @@ class MainActivity : Activity() {
     }
 
     private companion object {
+        const val IMPORT = 2
         val INK = Color.rgb(240, 240, 245)
         val DRAFT = Color.rgb(130, 138, 150)
         val LIGHT = Color.rgb(95, 75, 10)
