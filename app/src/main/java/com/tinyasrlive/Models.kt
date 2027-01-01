@@ -21,6 +21,7 @@ internal object Models {
     const val GPU = "encoder_fp16.tflite"
     const val CPU = "encoder_int4.tflite"
     private const val BASE = "https://huggingface.co/litert-community/TinyASR/resolve/main/"
+    private var app: Context? = null
 
     /** The table packs.json: every pack with its languages and the size of its files. */
     fun languages(context: Context): List<Language> {
@@ -37,7 +38,10 @@ internal object Models {
         }.sortedBy { it.name }
     }
 
-    fun root(context: Context): File = requireNotNull(context.getExternalFilesDir(null))
+    fun root(context: Context): File {
+        app = context.applicationContext
+        return requireNotNull(context.getExternalFilesDir(null))
+    }
 
     private fun files(pack: Pack, gpu: Boolean) = pack.sizes.filterKeys { it != if (gpu) CPU else GPU }
 
@@ -67,6 +71,7 @@ internal object Models {
             }
             done += size
         }
+        app?.let { ModelBackup.save(it, pack) }
     }
 
     private fun fetch(url: String, part: File, size: Long, stop: () -> Boolean, progress: (Long) -> Unit) {
