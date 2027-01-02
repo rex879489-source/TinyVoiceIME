@@ -1,6 +1,9 @@
 name: Copy models to a release
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/mirror-models.yml']
 permissions:
   contents: write
 jobs:
@@ -8,25 +11,23 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - name: Download each pack, zip it and attach it to the release "models"
+      - name: Attach every model file to the release "models"
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cat > mirror.py <<'EOF'
-          import json, os, subprocess, urllib.request, zipfile
+          import json, os, subprocess, urllib.request
           base = "https://huggingface.co/litert-community/TinyASR/resolve/main/"
           if subprocess.run(["gh", "release", "view", "models"]).returncode:
               subprocess.run(["gh", "release", "create", "models", "--title", "Models",
                   "--notes", "Copied from https://huggingface.co/litert-community/TinyASR", "--latest=false"], check=True)
           for pack in json.load(open("app/src/main/assets/packs.json")):
-              name = pack["pack"]
-              with zipfile.ZipFile(name + ".zip", "w") as out:
-                  for file, size in pack["files"].items():
-                      urllib.request.urlretrieve(base + name + "/" + file, file)
-                      assert os.path.getsize(file) == size, name + "/" + file
-                      out.write(file, name + "/" + file)
-                      os.remove(file)
-              subprocess.run(["gh", "release", "upload", "models", name + ".zip", "--clobber"], check=True)
-              os.remove(name + ".zip")
+              for file, size in pack["files"].items():
+                  # A release has no folders, so the pack name goes into the file name.
+                  asset = pack["pack"] + "--" + file
+                  urllib.request.urlretrieve(base + pack["pack"] + "/" + file, asset)
+                  assert os.path.getsize(asset) == size, asset
+                  subprocess.run(["gh", "release", "upload", "models", asset, "--clobber"], check=True)
+                  os.remove(asset)
           EOF
           python3 mirror.py
