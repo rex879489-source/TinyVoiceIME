@@ -3,6 +3,7 @@ package com.tinyasrlive
 import android.content.Context
 import org.json.JSONArray
 import java.io.File
+import java.io.IOException
 import java.io.RandomAccessFile
 import java.net.HttpURLConnection
 import java.net.URL
@@ -21,6 +22,7 @@ internal object Models {
     const val GPU = "encoder_fp16.tflite"
     const val CPU = "encoder_int4.tflite"
     private const val BASE = "https://huggingface.co/litert-community/TinyASR/resolve/main/"
+    private const val BACKUP = "https://github.com/rex879489-source/TinyVoiceIME/releases/download/models/"
     private var app: Context? = null
 
     /** The table packs.json: every pack with its languages and the size of its files. */
@@ -55,17 +57,29 @@ internal object Models {
         val total = bytes(pack, gpu)
         var done = 0L
         var last = -1
+        var useBackup = false // after one failure the other files come from the backup too
         for ((file, size) in files(pack, gpu)) {
             val target = File(root, "${pack.name}/$file")
             if (target.length() != size) {
                 target.parentFile!!.mkdirs()
                 val part = File("$target.part")
                 if (part.length() >= size) check(part.delete())
-                fetch("$BASE${pack.name}/$file", part, size, stop) { n ->
+                val report = { n: Long ->
                     val percent = ((done + n) * 100 / total).toInt()
                     if (percent != last) progress(percent)
                     last = percent
                 }
+                if (!useBackup) {
+                    try {
+                        fetch("$BASE${pack.name}/$file", part, size, stop, report)
+                        if (!stop()) check(part.length() == size) { "Could not finish $file." }
+                    } catch (e: Exception) {
+                        // After a network error the part is good. After any other error, start again.
+                        if (e !is IOException) part.delete()
+                        useBackup = true
+                    }
+                }
+                if (useBackup && !stop()) fetch("$BACKUP${pack.name}--$file", part, size, stop, report)
                 if (stop()) return
                 check(part.length() == size && part.renameTo(target)) { "Could not finish $file." }
             }
